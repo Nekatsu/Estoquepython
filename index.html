@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Estoque</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --verde: #1D9E75;
+    --verde-claro: #E1F5EE;
+    --verde-escuro: #085041;
+    --vermelho: #E24B4A;
+    --vermelho-claro: #FCEBEB;
+    --amarelo: #BA7517;
+    --amarelo-claro: #FAEEDA;
+    --cinza-1: #F8F7F4;
+    --cinza-2: #EDEDEA;
+    --cinza-3: #9E9D99;
+    --texto: #1C1C1A;
+    --texto-suave: #6B6B68;
+    --borda: #E2E1DC;
+    --branco: #FFFFFF;
+    --sombra: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+    --sombra-md: 0 4px 12px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.04);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cinza-1);
+    color: var(--texto);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--branco);
+    border-bottom: 1px solid var(--borda);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 15px;
+    color: var(--texto);
+  }
+
+  .logo-icon {
+    width: 32px;
+    height: 32px;
+    background: var(--verde);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 16px;
+  }
+
+  .api-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--texto-suave);
+    background: var(--cinza-1);
+    padding: 4px 12px;
+    border-radius: 99px;
+    border: 1px solid var(--borda);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--cinza-3);
+  }
+  .status-dot.online { background: var(--verde); animation: pulse 2s infinite; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  /* LAYOUT */
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+
+  /* CARDS RESUMO */
+  .resumo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 2rem;
+  }
+
+  .resumo-card {
+    background: var(--branco);
+    border: 1px solid var(--borda);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    box-shadow: var(--sombra);
+    transition: transform 0.15s;
+  }
+
+  .resumo-card:hover { transform: translateY(-1px); box-shadow: var(--sombra-md); }
+
+  .resumo-label {
+    font-size: 12px;
+    color: var(--texto-suave);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+
+  .resumo-valor {
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--texto);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .resumo-card.alerta .resumo-valor { color: var(--vermelho); }
+  .resumo-card.destaque .resumo-valor { color: var(--verde); }
+
+  /* SEÇÕES */
+  .secoes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  @media (max-width: 768px) { .secoes { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--branco);
+    border: 1px solid var(--borda);
+    border-radius: 12px;
+    box-shadow: var(--sombra);
+    overflow: hidden;
+  }
+
+  .card-header {
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--borda);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .card-titulo {
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--texto);
+  }
+
+  .card-body { padding: 1.5rem; }
+
+  /* FORMULÁRIO */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .form-grid .full { grid-column: 1 / -1; }
+
+  .campo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--texto-suave);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  input, select, textarea {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    padding: 8px 12px;
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    background: var(--cinza-1);
+    color: var(--texto);
+    outline: none;
+    transition: border-color 0.15s, background 0.15s;
+    width: 100%;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--verde);
+    background: var(--branco);
+  }
+
+  /* BOTÕES */
+  .btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-primary {
+    background: var(--verde);
+    color: white;
+  }
+  .btn-primary:hover { background: var(--verde-escuro); }
+
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--borda);
+    color: var(--texto-suave);
+  }
+  .btn-outline:hover { background: var(--cinza-1); color: var(--texto); }
+
+  .btn-danger {
+    background: var(--vermelho-claro);
+    color: var(--vermelho);
+  }
+  .btn-danger:hover { background: var(--vermelho); color: white; }
+
+  .btn-entrada {
+    background: var(--verde-claro);
+    color: var(--verde-escuro);
+  }
+  .btn-entrada:hover { background: var(--verde); color: white; }
+
+  .btn-saida {
+    background: var(--vermelho-claro);
+    color: var(--vermelho);
+  }
+  .btn-saida:hover { background: var(--vermelho); color: white; }
+
+  .btn:active { transform: scale(0.97); }
+
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+
+  /* TABELA */
+  .tabela-wrap {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--texto-suave);
+    background: var(--cinza-1);
+    border-bottom: 1px solid var(--borda);
+  }
+
+  td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--cinza-2);
+    color: var(--texto);
+    vertical-align: middle;
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--cinza-1); }
+
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 99px;
+  }
+
+  .badge-ok { background: var(--verde-claro); color: var(--verde-escuro); }
+  .badge-baixo { background: var(--amarelo-claro); color: var(--amarelo); }
+  .badge-critico { background: var(--vermelho-claro); color: var(--vermelho); }
+
+  .acoes { display: flex; gap: 6px; }
+
+  .btn-sm {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+
+  /* MOVIMENTAÇÃO MODAL */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.35);
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .overlay.ativo { display: flex; }
+
+  .modal {
+    background: var(--branco);
+    border-radius: 16px;
+    padding: 2rem;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    animation: slideUp 0.2s ease;
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .modal-titulo {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .fechar {
+    background: var(--cinza-2);
+    border: none;
+    border-radius: 6px;
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+    font-size: 16px;
+    color: var(--texto-suave);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .tipo-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .tipo-btn {
+    padding: 10px;
+    border-radius: 8px;
+    border: 2px solid var(--borda);
+    background: var(--cinza-1);
+    cursor: pointer;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.15s;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .tipo-btn.entrada.ativo { border-color: var(--verde); background: var(--verde-claro); color: var(--verde-escuro); }
+  .tipo-btn.saida.ativo { border-color: var(--vermelho); background: var(--vermelho-claro); color: var(--vermelho); }
+
+  /* TOAST */
+  .toast-wrap {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .toast {
+    background: var(--texto);
+    color: white;
+    padding: 12px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--sombra-md);
+    animation: toastIn 0.2s ease;
+    max-width: 300px;
+  }
+
+  .toast.sucesso { background: var(--verde); }
+  .toast.erro { background: var(--vermelho); }
+
+  @keyframes toastIn {
+    from { transform: translateX(20px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  /* VAZIO */
+  .vazio {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: var(--texto-suave);
+    font-size: 13px;
+  }
+
+  .vazio-icone { font-size: 36px; margin-bottom: 8px; }
+
+  /* FILTROS */
+  .filtros {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+    align-items: center;
+  }
+
+  .filtros input, .filtros select {
+    width: auto;
+    flex: 1;
+    min-width: 140px;
+  }
+
+  .tabela-card {
+    background: var(--branco);
+    border: 1px solid var(--borda);
+    border-radius: 12px;
+    box-shadow: var(--sombra);
+    overflow: hidden;
+  }
+
+  .tabela-header {
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--borda);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">📦</div>
+    Controle de Estoque
+  </div>
+  <div class="api-status">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusTxt">Verificando...</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- RESUMO -->
+  <div class="resumo-grid" id="resumoGrid">
+    <div class="resumo-card"><div class="resumo-label">Produtos cadastrados</div><div class="resumo-valor" id="r-total">—</div></div>
+    <div class="resumo-card destaque"><div class="resumo-label">Itens em estoque</div><div class="resumo-valor" id="r-itens">—</div></div>
+    <div class="resumo-card alerta"><div class="resumo-label">Estoque baixo</div><div class="resumo-valor" id="r-baixo">—</div></div>
+    <div class="resumo-card"><div class="resumo-label">Valor total (R$)</div><div class="resumo-valor" id="r-valor">—</div></div>
+  </div>
+
+  <!-- CADASTRO + MOVIMENTAÇÃO RÁPIDA -->
+  <div class="secoes">
+
+    <!-- CADASTRAR PRODUTO -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-titulo">➕ Cadastrar produto</span>
+      </div>
+      <div class="card-body">
+        <div class="form-grid">
+          <div class="campo full">
+            <label>Nome do produto</label>
+            <input type="text" id="f-nome" placeholder="Ex: Capacete MSA V-Gard">
+          </div>
+          <div class="campo">
+            <label>Categoria</label>
+            <select id="f-categoria">
+              <option value="">Selecione...</option>
+              <option>Proteção da Cabeça</option>
+              <option>Proteção dos Olhos</option>
+              <option>Proteção Auditiva</option>
+              <option>Proteção das Mãos</option>
+              <option>Proteção dos Pés</option>
+              <option>Proteção do Corpo</option>
+              <option>Proteção Respiratória</option>
+              <option>Outros</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label>Unidade</label>
+            <select id="f-unidade">
+              <option value="un">Unidade (un)</option>
+              <option value="par">Par</option>
+              <option value="cx">Caixa (cx)</option>
+              <option value="pct">Pacote (pct)</option>
+            </select>
+          </div>
+          <div class="campo">
+            <label>Quantidade inicial</label>
+            <input type="number" id="f-qtd" placeholder="0" min="0">
+          </div>
+          <div class="campo">
+            <label>Qtd. mínima (alerta)</label>
+            <input type="number" id="f-qtd-min" placeholder="5" min="0">
+          </div>
+          <div class="campo">
+            <label>Preço unitário (R$)</label>
+            <input type="number" id="f-preco" placeholder="0,00" step="0.01" min="0">
+          </div>
+          <div class="campo full">
+            <label>Descrição / Observação</label>
+            <input type="text" id="f-desc" placeholder="Ex: CA 498 - Cor branca">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="cadastrarProduto()">Cadastrar produto</button>
+          <button class="btn btn-outline" onclick="limparForm()">Limpar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOVIMENTAÇÃO RÁPIDA -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-titulo">🔄 Movimentação rápida</span>
+      </div>
+      <div class="card-body">
+        <div class="campo" style="margin-bottom:12px">
+          <label>Selecione o produto</label>
+          <select id="mov-produto">
+            <option value="">Carregando produtos...</option>
+          </select>
+        </div>
+        <div class="campo" style="margin-bottom:12px">
+          <label>Tipo de movimentação</label>
+          <div class="tipo-toggle">
+            <button class="tipo-btn entrada ativo" id="btn-entrada" onclick="setTipo('entrada')">⬇ Entrada</button>
+            <button class="tipo-btn saida" id="btn-saida" onclick="setTipo('saida')">⬆ Saída</button>
+          </div>
+        </div>
+        <div class="campo" style="margin-bottom:12px">
+          <label>Quantidade</label>
+          <input type="number" id="mov-qtd" placeholder="1" min="1" value="1">
+        </div>
+        <div class="campo">
+          <label>Motivo (opcional)</label>
+          <input type="text" id="mov-motivo" placeholder="Ex: Entrega para João da Silva">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="movimentar()">Confirmar movimentação</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABELA DE PRODUTOS -->
+  <div class="tabela-card">
+    <div class="tabela-header">
+      <span class="card-titulo">📋 Produtos em estoque</span>
+      <div class="filtros">
+        <input type="text" id="busca" placeholder="🔍 Buscar produto..." oninput="filtrarTabela()" style="min-width:180px">
+        <select id="filtro-cat" onchange="filtrarTabela()">
+          <option value="">Todas categorias</option>
+          <option>Proteção da Cabeça</option>
+          <option>Proteção dos Olhos</option>
+          <option>Proteção Auditiva</option>
+          <option>Proteção das Mãos</option>
+          <option>Proteção dos Pés</option>
+          <option>Proteção do Corpo</option>
+          <option>Proteção Respiratória</option>
+          <option>Outros</option>
+        </select>
+        <button class="btn btn-outline" onclick="carregarProdutos()">↻ Atualizar</button>
+      </div>
+    </div>
+    <div class="tabela-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Produto</th>
+            <th>Categoria</th>
+            <th>Qtd.</th>
+            <th>Mín.</th>
+            <th>Status</th>
+            <th>Preço</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="tabelaBody">
+          <tr><td colspan="7"><div class="vazio"><div class="vazio-icone">⏳</div>Carregando...</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL EDITAR -->
+<div class="overlay" id="modalEditar">
+  <div class="modal">
+    <div class="modal-titulo">
+      ✏️ Editar produto
+      <button class="fechar" onclick="fecharModal('modalEditar')">✕</button>
+    </div>
+    <input type="hidden" id="edit-id">
+    <div class="form-grid">
+      <div class="campo full"><label>Nome</label><input type="text" id="edit-nome"></div>
+      <div class="campo">
+        <label>Categoria</label>
+        <select id="edit-categoria">
+          <option>Proteção da Cabeça</option>
+          <option>Proteção dos Olhos</option>
+          <option>Proteção Auditiva</option>
+          <option>Proteção das Mãos</option>
+          <option>Proteção dos Pés</option>
+          <option>Proteção do Corpo</option>
+          <option>Proteção Respiratória</option>
+          <option>Outros</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label>Unidade</label>
+        <select id="edit-unidade">
+          <option value="un">Unidade (un)</option>
+          <option value="par">Par</option>
+          <option value="cx">Caixa (cx)</option>
+          <option value="pct">Pacote (pct)</option>
+        </select>
+      </div>
+      <div class="campo"><label>Qtd. mínima</label><input type="number" id="edit-qtd-min" min="0"></div>
+      <div class="campo"><label>Preço (R$)</label><input type="number" id="edit-preco" step="0.01" min="0"></div>
+      <div class="campo full"><label>Descrição</label><input type="text" id="edit-desc"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="salvarEdicao()">Salvar alterações</button>
+      <button class="btn btn-outline" onclick="fecharModal('modalEditar')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOASTS -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+const API = 'http://localhost:8000';
+let produtos = [];
+let tipoMov = 'entrada';
+
+async function req(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Erro na requisição');
+  }
+  return res.json();
+}
+
+function toast(msg, tipo = '') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + tipo;
+  el.textContent = msg;
+  document.getElementById('toastWrap').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+async function verificarAPI() {
+  try {
+    await req('GET', '/');
+    document.getElementById('statusDot').className = 'status-dot online';
+    document.getElementById('statusTxt').textContent = 'API conectada';
+  } catch {
+    document.getElementById('statusDot').className = 'status-dot';
+    document.getElementById('statusTxt').textContent = 'API offline';
+  }
+}
+
+async function carregarResumo() {
+  try {
+    const d = await req('GET', '/resumo');
+    document.getElementById('r-total').textContent = d.total_produtos;
+    document.getElementById('r-itens').textContent = d.total_itens_em_estoque;
+    document.getElementById('r-baixo').textContent = d.produtos_com_estoque_baixo;
+    document.getElementById('r-valor').textContent = 'R$ ' + d.valor_total_estoque.toLocaleString('pt-BR', {minimumFractionDigits:2});
+  } catch {}
+}
+
+async function carregarProdutos() {
+  try {
+    produtos = await req('GET', '/produtos');
+    renderTabela(produtos);
+    atualizarSelectMov(produtos);
+  } catch {
+    toast('Erro ao carregar produtos. A API está rodando?', 'erro');
+  }
+}
+
+function renderTabela(lista) {
+  const tb = document.getElementById('tabelaBody');
+  if (!lista.length) {
+    tb.innerHTML = '<tr><td colspan="7"><div class="vazio"><div class="vazio-icone">📭</div>Nenhum produto cadastrado ainda.</div></td></tr>';
+    return;
+  }
+  tb.innerHTML = lista.map(p => {
+    const status = p.quantidade === 0
+      ? '<span class="badge badge-critico">Zerado</span>'
+      : p.quantidade <= p.quantidade_minima
+        ? '<span class="badge badge-baixo">Baixo</span>'
+        : '<span class="badge badge-ok">Normal</span>';
+    const preco = p.preco ? 'R$ ' + p.preco.toFixed(2) : '—';
+    return `<tr>
+      <td><strong>${p.nome}</strong>${p.descricao ? '<br><small style="color:var(--texto-suave)">' + p.descricao + '</small>' : ''}</td>
+      <td>${p.categoria}</td>
+      <td><strong style="font-family:'DM Mono',monospace">${p.quantidade}</strong> ${p.unidade}</td>
+      <td>${p.quantidade_minima}</td>
+      <td>${status}</td>
+      <td>${preco}</td>
+      <td><div class="acoes">
+        <button class="btn btn-entrada btn-sm" onclick="abrirMovRapida(${p.id}, 'entrada')">⬇</button>
+        <button class="btn btn-saida btn-sm" onclick="abrirMovRapida(${p.id}, 'saida')">⬆</button>
+        <button class="btn btn-outline btn-sm" onclick="abrirEditar(${p.id})">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deletar(${p.id}, '${p.nome.replace(/'/g,"\\'")}')">🗑</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+function atualizarSelectMov(lista) {
+  const sel = document.getElementById('mov-produto');
+  sel.innerHTML = lista.length
+    ? lista.map(p => `<option value="${p.id}">${p.nome} (${p.quantidade} ${p.unidade})</option>`).join('')
+    : '<option value="">Nenhum produto cadastrado</option>';
+}
+
+function filtrarTabela() {
+  const busca = document.getElementById('busca').value.toLowerCase();
+  const cat = document.getElementById('filtro-cat').value;
+  const filtrado = produtos.filter(p =>
+    (!busca || p.nome.toLowerCase().includes(busca) || (p.descricao||'').toLowerCase().includes(busca)) &&
+    (!cat || p.categoria === cat)
+  );
+  renderTabela(filtrado);
+}
+
+async function cadastrarProduto() {
+  const nome = document.getElementById('f-nome').value.trim();
+  const categoria = document.getElementById('f-categoria').value;
+  const quantidade = parseInt(document.getElementById('f-qtd').value) || 0;
+  const quantidade_minima = parseInt(document.getElementById('f-qtd-min').value) || 5;
+  const unidade = document.getElementById('f-unidade').value;
+  const preco = parseFloat(document.getElementById('f-preco').value) || null;
+  const descricao = document.getElementById('f-desc').value.trim() || null;
+
+  if (!nome) { toast('Informe o nome do produto', 'erro'); return; }
+  if (!categoria) { toast('Selecione uma categoria', 'erro'); return; }
+
+  try {
+    await req('POST', '/produtos', { nome, categoria, quantidade, quantidade_minima, unidade, preco, descricao });
+    toast('Produto cadastrado com sucesso!', 'sucesso');
+    limparForm();
+    await atualizar();
+  } catch (e) {
+    toast(e.message, 'erro');
+  }
+}
+
+function limparForm() {
+  ['f-nome','f-qtd','f-qtd-min','f-preco','f-desc'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-categoria').value = '';
+  document.getElementById('f-unidade').value = 'un';
+}
+
+function setTipo(tipo) {
+  tipoMov = tipo;
+  document.getElementById('btn-entrada').className = 'tipo-btn entrada' + (tipo === 'entrada' ? ' ativo' : '');
+  document.getElementById('btn-saida').className = 'tipo-btn saida' + (tipo === 'saida' ? ' ativo' : '');
+}
+
+function abrirMovRapida(id, tipo) {
+  document.getElementById('mov-produto').value = id;
+  setTipo(tipo);
+  document.getElementById('mov-qtd').value = 1;
+  document.getElementById('mov-motivo').value = '';
+  document.getElementById('mov-produto').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function movimentar() {
+  const id = document.getElementById('mov-produto').value;
+  const quantidade = parseInt(document.getElementById('mov-qtd').value);
+  const motivo = document.getElementById('mov-motivo').value.trim() || null;
+
+  if (!id) { toast('Selecione um produto', 'erro'); return; }
+  if (!quantidade || quantidade < 1) { toast('Informe uma quantidade válida', 'erro'); return; }
+
+  try {
+    const res = await req('PATCH', `/produtos/${id}/movimentar`, { quantidade, tipo: tipoMov, motivo });
+    const emoji = tipoMov === 'entrada' ? '⬇' : '⬆';
+    toast(`${emoji} ${tipoMov === 'entrada' ? 'Entrada' : 'Saída'} de ${quantidade} registrada!`, 'sucesso');
+    document.getElementById('mov-qtd').value = 1;
+    document.getElementById('mov-motivo').value = '';
+    await atualizar();
+  } catch (e) {
+    toast(e.message, 'erro');
+  }
+}
+
+function abrirEditar(id) {
+  const p = produtos.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('edit-id').value = p.id;
+  document.getElementById('edit-nome').value = p.nome;
+  document.getElementById('edit-categoria').value = p.categoria;
+  document.getElementById('edit-unidade').value = p.unidade;
+  document.getElementById('edit-qtd-min').value = p.quantidade_minima;
+  document.getElementById('edit-preco').value = p.preco || '';
+  document.getElementById('edit-desc').value = p.descricao || '';
+  document.getElementById('modalEditar').classList.add('ativo');
+}
+
+async function salvarEdicao() {
+  const id = document.getElementById('edit-id').value;
+  const dados = {
+    nome: document.getElementById('edit-nome').value.trim(),
+    categoria: document.getElementById('edit-categoria').value,
+    unidade: document.getElementById('edit-unidade').value,
+    quantidade_minima: parseInt(document.getElementById('edit-qtd-min').value),
+    preco: parseFloat(document.getElementById('edit-preco').value) || null,
+    descricao: document.getElementById('edit-desc').value.trim() || null,
+  };
+  try {
+    await req('PUT', `/produtos/${id}`, dados);
+    toast('Produto atualizado!', 'sucesso');
+    fecharModal('modalEditar');
+    await atualizar();
+  } catch (e) {
+    toast(e.message, 'erro');
+  }
+}
+
+async function deletar(id, nome) {
+  if (!confirm(`Remover "${nome}" do estoque?`)) return;
+  try {
+    await req('DELETE', `/produtos/${id}`);
+    toast(`"${nome}" removido.`);
+    await atualizar();
+  } catch (e) {
+    toast(e.message, 'erro');
+  }
+}
+
+function fecharModal(id) {
+  document.getElementById(id).classList.remove('ativo');
+}
+
+document.querySelectorAll('.overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) o.classList.remove('ativo'); });
+});
+
+async function atualizar() {
+  await Promise.all([carregarResumo(), carregarProdutos()]);
+}
+
+verificarAPI();
+atualizar();
+setInterval(verificarAPI, 10000);
+</script>
+</body>
+</html>
